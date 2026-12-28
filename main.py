@@ -1,21 +1,15 @@
 import os
 
-<<<<<<< HEAD
 import factor_analyzer as fa
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import scipy.cluster.hierarchy as hclust
 
 
 # ---------- Functions ----------
 
 # Replace each missing value with the mean of its column
-=======
-import numpy as np
-import pandas as pd
-import matplotlib.pyplot as plt
-
->>>>>>> origin/master
 def replaceNAN(X):
     X = X.copy()
     means = np.nanmean(a=X, axis=0)
@@ -24,10 +18,7 @@ def replaceNAN(X):
     return X
 
 
-<<<<<<< HEAD
 # Standardise: every column gets mean 0 and standard deviation 1
-=======
->>>>>>> origin/master
 def standardise(X):
     mean = np.mean(X, axis=0)
     std = np.std(X, axis=0)
@@ -35,55 +26,15 @@ def standardise(X):
     return Xstd
 
 
-<<<<<<< HEAD
 # Turn text such as "$1,234 " or "58.10%" into a number
-=======
->>>>>>> origin/master
 def text_to_number(column):
     column = column.astype(str)
     for symbol in ['$', ',', '%', ' ']:
         column = column.str.replace(symbol, '', regex=False)
     return pd.to_numeric(column, errors='coerce')
 
-<<<<<<< HEAD
 
-# Histograms of the skewed variables, before the logarithm (top) and after it (bottom)
-=======
->>>>>>> origin/master
-def log_histograms(before, after, file_path):
-    n = before.shape[1]
-    fig, axes = plt.subplots(2, n, figsize=(5 * n, 8))
-    for i in range(n):
-        axes[0, i].hist(before.iloc[:, i].dropna(), bins=20, color='steelblue', edgecolor='white')
-        axes[0, i].set_title(before.columns[i])
-        axes[1, i].hist(after.iloc[:, i].dropna(), bins=20, color='seagreen', edgecolor='white')
-        axes[1, i].set_title(after.columns[i])
-    axes[0, 0].set_ylabel('Number of countries')
-    axes[1, 0].set_ylabel('Number of countries')
-    fig.suptitle('Skewed variables before (top) and after (bottom) the logarithm')
-    plt.tight_layout()
-    plt.savefig(file_path, dpi=150)
-
-<<<<<<< HEAD
-
-# Boxplots of the standardised variables, the points outside the whiskers are outliers
-=======
->>>>>>> origin/master
-def boxplots(Xstd_df, file_path):
-    plt.figure(figsize=(12, 7))
-    plt.boxplot(Xstd_df.values)
-    plt.xticks(range(1, Xstd_df.shape[1] + 1), Xstd_df.columns, rotation=45, ha='right')
-    plt.axhline(0, color='gray', linestyle='--', linewidth=0.8)
-    plt.title('Standardised variables and their outliers')
-    plt.ylabel('Standard deviations from the mean')
-    plt.tight_layout()
-    plt.savefig(file_path, dpi=150)
-
-
-<<<<<<< HEAD
 # Correlogram: blue = negative correlation, red = positive correlation
-=======
->>>>>>> origin/master
 def correlogram(matrix_df, title, file_path):
     plt.figure(figsize=(11, 9))
     plt.imshow(matrix_df.values, cmap='RdBu_r', vmin=-1, vmax=1, aspect='auto')
@@ -94,25 +45,12 @@ def correlogram(matrix_df, title, file_path):
         for j in range(matrix_df.shape[1]):
             value = matrix_df.iloc[i, j]
             color = 'white' if abs(value) > 0.6 else 'black'
-<<<<<<< HEAD
             plt.text(j, i, round(value, 2), ha='center', va='center', color=color, fontsize=9)
-=======
-            plt.text(
-                j,
-                i,
-                round(value, 2),
-                ha='center',
-                va='center',
-                color=color,
-                fontsize=9
-            )
->>>>>>> origin/master
     plt.title(title)
     plt.tight_layout()
     plt.savefig(file_path, dpi=150)
 
 
-<<<<<<< HEAD
 # Scree plot: eigenvalues in descending order, with the Kaiser limit at 1
 def scree_plot(eigenValues, components, file_path):
     plt.figure(figsize=(9, 5))
@@ -152,23 +90,58 @@ def correlation_circle(loadings_df, percent, file_path):
     plt.savefig(file_path, dpi=150)
 
 
-# Countries on C1 and C2. Only the countries far from the centre are named
-def countries_plot(comps_df, percent, file_path, no_of_labels=30):
+# h = the hierarchy, one row for each junction (merge of two clusters)
+# Returns the height of the cut, the junction before the biggest jump
+# in distance, and the number of junctions
+def threshold(h):
+    m = np.shape(h)[0]
+    dist_1 = h[1:m, 2]
+    dist_2 = h[0:m - 1, 2]
+    diff = dist_1 - dist_2
+    j = np.argmax(diff)
+    t = (h[j, 2] + h[j + 1, 2]) / 2
+    return t, j, m
+
+
+# Cut the hierarchy into k clusters
+def cluster_distribution(h, k):
+    n = np.shape(h)[0] + 1
+    g = np.arange(0, n)  # at the start every country is its own cluster
+    for i in range(n - k):  # n - k merges leave k clusters
+        k1 = h[i, 0]
+        k2 = h[i, 1]
+        g[g == k1] = n + i
+        g[g == k2] = n + i
+    g_ = pd.Categorical(g)
+    return ['K' + str(i + 1) for i in g_.codes]
+
+
+# Dendrogram: the hierarchy drawn as a tree, cut at the height t
+def dendrogram(h, labels, t, file_path):
+    plt.figure(figsize=(24, 9))
+    hclust.set_link_color_palette(['steelblue', 'darkorange', 'seagreen'])
+    hclust.dendrogram(h, labels=labels, color_threshold=t, above_threshold_color='gray', leaf_font_size=6)
+    plt.axhline(t, color='red', linestyle='--', linewidth=1, label=f'cut at {t:.2f}')
+    plt.legend()
+    plt.title('Dendrogram (Ward method, Euclidean distance)')
+    plt.ylabel('Distance')
+    plt.tight_layout()
+    plt.savefig(file_path, dpi=150)
+
+
+# Countries on C1 and C2, one color for each cluster
+def clusters_plot(comps_df, g, percent, file_path):
     plt.figure(figsize=(12, 8))
-    x = comps_df['C1'].values
-    y = comps_df['C2'].values
-    plt.scatter(x, y, s=35, color='steelblue', edgecolor='white')
-    distance = x ** 2 + y ** 2
-    named = []
-    for i in reversed(np.argsort(distance)[-no_of_labels:]):
-        # skip a name that would be written over another one
-        if any(abs(x[i] - x[p]) < 1 and abs(y[i] - y[p]) < 0.15 for p in named):
-            continue
-        named.append(i)
-        plt.annotate(comps_df.index[i], (x[i], y[i]), xytext=(4, 4), textcoords='offset points', fontsize=8)
+    colors = ['steelblue', 'darkorange', 'seagreen']
+    g = np.array(g)
+    for i, cluster in enumerate(np.unique(g)):
+        chosen = comps_df[g == cluster]
+        plt.scatter(chosen['C1'], chosen['C2'], s=35, color=colors[i % 3], edgecolor='white',
+                    label=f'{cluster} ({len(chosen)} countries)')
+    plt.legend()
     plt.axhline(0, color='gray', linewidth=0.5)
     plt.axvline(0, color='gray', linewidth=0.5)
-    plt.title('Countries on the first two components')
+    plt.title('Clusters on the first two components')
     plt.xlabel(f'C1 ({percent[0]:.1f}% of the variance)')
     plt.ylabel(f'C2 ({percent[1]:.1f}% of the variance)')
     plt.tight_layout()
@@ -177,20 +150,12 @@ def countries_plot(comps_df, percent, file_path, no_of_labels=30):
 
 # ---------- DAY 1: read the raw file, clean it, standardise it ----------
 
-=======
->>>>>>> origin/master
 os.makedirs('./dataOUT', exist_ok=True)
 
 raw = pd.read_csv('./dataIN/world-data-2023.csv', index_col=0)
 
 # This country name is damaged in the source file, so we find it by its code
-<<<<<<< HEAD
 raw = raw.rename(index={raw.index[raw['Abbreviation'] == 'ST'][0]: 'Sao Tome and Principe'})
-=======
-raw = raw.rename(
-    index={raw.index[raw['Abbreviation'] == 'ST'][0]: 'Sao Tome and Principe'}
-)
->>>>>>> origin/master
 
 # Name in the source file -> short name
 useful = {
@@ -209,7 +174,6 @@ useful = {
 }
 table = raw[list(useful.keys())].rename(columns=useful)
 
-<<<<<<< HEAD
 # Text to numbers
 for col in table.columns:
     table[col] = text_to_number(table[col])
@@ -221,18 +185,6 @@ table['UrbanPct'] = table['UrbanPop'] / table['Population'] * 100  # % of the po
 table = table.drop(columns=['GDP', 'CO2', 'UrbanPop', 'Population'])
 
 # Drop the countries with 3 or more missing values out of 11
-=======
-for col in table.columns:
-    table[col] = text_to_number(table[col])
-
-table['GDP_pc'] = table['GDP'] / table['Population']
-table['CO2_pc'] = table['CO2'] * 1000 / table[
-    'Population'
-]
-table['UrbanPct'] = table['UrbanPop'] / table['Population'] * 100  # % of the population
-table = table.drop(columns=['GDP', 'CO2', 'UrbanPop', 'Population'])
-
->>>>>>> origin/master
 missing = table.isna().sum(axis=1)
 print('Countries in the source file:', len(table))
 print('Dropped countries:', list(table.index[missing >= 3]))
@@ -240,63 +192,38 @@ table = table[missing < 3]
 print('Countries kept:', len(table))
 print('Missing values to replace:', table.isna().sum().sum())
 
-<<<<<<< HEAD
 # Keep a copy in the original units, to describe the clusters later
-table.to_csv('./dataOUT/OriginalUnits.csv')
+original = table.copy()
 
 # Take the logarithm of the variables with a long right tail (skewness above 2)
-=======
-table.to_csv('./dataOUT/OriginalUnits.csv')
-
->>>>>>> origin/master
 skewness = table.skew()
 print('\nSkewness:')
 print(skewness.round(2))
-skewed = [col for col in table.columns if skewness[col] > 2]
-before = table[skewed]
-for col in skewed:
-    table[col] = np.log(table[col])
-    table = table.rename(columns={col: 'log_' + col})
-after = table[['log_' + col for col in skewed]]
+for col in table.columns:
+    if skewness[col] > 2:
+        table[col] = np.log(table[col])
+        table = table.rename(columns={col: 'log_' + col})
 
-<<<<<<< HEAD
 # Replace the remaining missing values with the column mean
-=======
->>>>>>> origin/master
 X = replaceNAN(table.values)
 X_df = pd.DataFrame(data=X, index=table.index, columns=table.columns)
-X_df.to_csv('./dataOUT/CleanData.csv')
 
 print('\nVariables used in the analysis:', list(X_df.columns))
 
-<<<<<<< HEAD
 # Standardise, so that variables with different units can be compared
-=======
->>>>>>> origin/master
 Xstd = standardise(X)
 Xstd_df = pd.DataFrame(data=Xstd, index=table.index, columns=table.columns)
-Xstd_df.to_csv('./dataOUT/Xstd.csv')
 
-<<<<<<< HEAD
 # Check: every mean should be 0 and every standard deviation 1
 print('\nMeans after standardisation:', Xstd.mean(axis=0).round(2))
 print('Standard deviations after standardisation:', Xstd.std(axis=0).round(2))
 
 # Correlation matrix
-=======
-print('\nMeans after standardisation:', Xstd.mean(axis=0).round(2))
-print('Standard deviations after standardisation:', Xstd.std(axis=0).round(2))
-
->>>>>>> origin/master
 corr = np.corrcoef(X, rowvar=False)
 corr_df = pd.DataFrame(data=corr, index=table.columns, columns=table.columns)
-corr_df.to_csv('./dataOUT/CorrelationMatrix.csv')
 
-<<<<<<< HEAD
-# ---------- DAY 1: graphs ----------
+# ---------- DAY 1: graph ----------
 
-log_histograms(before, after, './dataOUT/LogHistograms.png')
-boxplots(Xstd_df, './dataOUT/Boxplots.png')
 correlogram(corr_df, 'Correlation matrix of the variables', './dataOUT/CorrelationMatrix.png')
 
 # ---------- DAY 2: Principal Component Analysis ----------
@@ -360,7 +287,6 @@ print('Components kept (Kaiser):', no_components)
 # Principal components
 principalComps = Xstd @ X_eigenVectors
 principalComps_df = pd.DataFrame(data=principalComps, index=observations, columns=components)
-principalComps_df.to_csv('./dataOUT/PrincipalComponents.csv')
 
 # Factor loadings: correlations between the variables and the components
 factorLoadings = X_eigenVectors * np.sqrt(X_eigenValues)
@@ -369,43 +295,38 @@ factorLoadings_df.to_csv('./dataOUT/FactorLoadings.csv')
 print('\nFactor loadings:')
 print(factorLoadings_df.iloc[:, :no_components].round(3))
 
-# Scores: standardised principal components
-scores = principalComps / np.sqrt(X_eigenValues)
-scores_df = pd.DataFrame(data=scores, index=observations, columns=components)
-scores_df.to_csv('./dataOUT/Scores.csv')
-
-# Quality of the observations: how well each component represents a country
-C2 = principalComps * principalComps
-C2sum = np.sum(C2, axis=1)
-qualityObs = np.transpose(np.transpose(C2) / C2sum)
-qualityObs_df = pd.DataFrame(data=qualityObs, index=observations, columns=components)
-qualityObs_df.to_csv('./dataOUT/QualityObservations.csv')
-
-# Contribution of each observation to the variance of the components
-contribObs = C2 / (X_eigenValues * X.shape[0])
-contribObs_df = pd.DataFrame(data=contribObs, index=observations, columns=components)
-contribObs_df.to_csv('./dataOUT/ContributionObservations.csv')
-
-# Communalities: share of each variable explained by the first components
-Rxc2 = factorLoadings * factorLoadings
-commun = np.cumsum(Rxc2, axis=1)
-commun_df = pd.DataFrame(data=commun, index=variables, columns=components)
-commun_df.to_csv('./dataOUT/Communalities.csv')
-print('\nCommunalities with', no_components, 'components:')
-print(commun_df.iloc[:, no_components - 1].round(3))
-
 # ---------- DAY 2: graphs ----------
 
 scree_plot(X_eigenValues, components, './dataOUT/ScreePlot.png')
-correlogram(factorLoadings_df.iloc[:, :no_components], 'Factor loadings', './dataOUT/FactorLoadings.png')
 correlation_circle(factorLoadings_df, percent, './dataOUT/CorrelationCircle.png')
-countries_plot(principalComps_df, percent, './dataOUT/Countries.png')
+
+# ---------- DAY 3: Hierarchical Cluster Analysis ----------
+
+# Hierarchy: at each junction Ward merges the two clusters that
+# increase the variance inside the clusters the least
+h = hclust.linkage(Xstd, method='ward', metric='euclidean')
+
+# Maximum stability partition: cut where the distance jumps the most
+t, j, m = threshold(h)
+k = m - j
+print('threshold =', round(t, 3), ' junction with the maximum difference =', j, ' no. of junctions =', m)
+print('Number of clusters in the maximum stability partition:', k)
+
+g = cluster_distribution(h, k)
+g_df = pd.DataFrame(data=g, index=observations, columns=['Cluster'])
+g_df.to_csv('./dataOUT/OptimalPartition.csv')
+
+# Mean of each variable in each cluster, in the original units
+means_df = original.groupby(np.array(g)).mean()
+means_df.insert(0, 'No. of countries', pd.Series(g).value_counts())
+means_df.to_csv('./dataOUT/ClusterMeans.csv')
+print('\nCluster means:')
+print(means_df.T.round(2))
+
+# ---------- DAY 3: graphs ----------
+
+dendrogram(h, observations, t, './dataOUT/Dendrogram.png')
+clusters_plot(principalComps_df, g, percent, './dataOUT/Clusters.png')
 
 # Keep this as the last line: it opens all the graphs
 plt.show()
-=======
-log_histograms(before, after, './dataOUT/LogHistograms.png')
-boxplots(Xstd_df, './dataOUT/Boxplots.png')
-correlogram(corr_df, 'Correlation matrix of the variables', './dataOUT/CorrelationMatrix.png')
-plt.show()
->>>>>>> origin/master
