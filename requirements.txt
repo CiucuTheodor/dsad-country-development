@@ -2,4 +2,8 @@ numpy
 pandas
 matplotlib
 scikit-learn
+<<<<<<< HEAD
 factor_analyzer
+=======
+factor_analyzer
+>>>>>>> origin/master

@@ -1,5 +1,6 @@
 import os
 
+<<<<<<< HEAD
 import factor_analyzer as fa
 import matplotlib.pyplot as plt
 import numpy as np
@@ -9,6 +10,12 @@ import pandas as pd
 # ---------- Functions ----------
 
 # Replace each missing value with the mean of its column
+=======
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+>>>>>>> origin/master
 def replaceNAN(X):
     X = X.copy()
     means = np.nanmean(a=X, axis=0)
@@ -17,7 +24,10 @@ def replaceNAN(X):
     return X
 
 
+<<<<<<< HEAD
 # Standardise: every column gets mean 0 and standard deviation 1
+=======
+>>>>>>> origin/master
 def standardise(X):
     mean = np.mean(X, axis=0)
     std = np.std(X, axis=0)
@@ -25,15 +35,21 @@ def standardise(X):
     return Xstd
 
 
+<<<<<<< HEAD
 # Turn text such as "$1,234 " or "58.10%" into a number
+=======
+>>>>>>> origin/master
 def text_to_number(column):
     column = column.astype(str)
     for symbol in ['$', ',', '%', ' ']:
         column = column.str.replace(symbol, '', regex=False)
     return pd.to_numeric(column, errors='coerce')
 
+<<<<<<< HEAD
 
 # Histograms of the skewed variables, before the logarithm (top) and after it (bottom)
+=======
+>>>>>>> origin/master
 def log_histograms(before, after, file_path):
     n = before.shape[1]
     fig, axes = plt.subplots(2, n, figsize=(5 * n, 8))
@@ -48,8 +64,11 @@ def log_histograms(before, after, file_path):
     plt.tight_layout()
     plt.savefig(file_path, dpi=150)
 
+<<<<<<< HEAD
 
 # Boxplots of the standardised variables, the points outside the whiskers are outliers
+=======
+>>>>>>> origin/master
 def boxplots(Xstd_df, file_path):
     plt.figure(figsize=(12, 7))
     plt.boxplot(Xstd_df.values)
@@ -61,7 +80,10 @@ def boxplots(Xstd_df, file_path):
     plt.savefig(file_path, dpi=150)
 
 
+<<<<<<< HEAD
 # Correlogram: blue = negative correlation, red = positive correlation
+=======
+>>>>>>> origin/master
 def correlogram(matrix_df, title, file_path):
     plt.figure(figsize=(11, 9))
     plt.imshow(matrix_df.values, cmap='RdBu_r', vmin=-1, vmax=1, aspect='auto')
@@ -72,12 +94,25 @@ def correlogram(matrix_df, title, file_path):
         for j in range(matrix_df.shape[1]):
             value = matrix_df.iloc[i, j]
             color = 'white' if abs(value) > 0.6 else 'black'
+<<<<<<< HEAD
             plt.text(j, i, round(value, 2), ha='center', va='center', color=color, fontsize=9)
+=======
+            plt.text(
+                j,
+                i,
+                round(value, 2),
+                ha='center',
+                va='center',
+                color=color,
+                fontsize=9
+            )
+>>>>>>> origin/master
     plt.title(title)
     plt.tight_layout()
     plt.savefig(file_path, dpi=150)
 
 
+<<<<<<< HEAD
 # Scree plot: eigenvalues in descending order, with the Kaiser limit at 1
 def scree_plot(eigenValues, components, file_path):
     plt.figure(figsize=(9, 5))
@@ -142,12 +177,20 @@ def countries_plot(comps_df, percent, file_path, no_of_labels=30):
 
 # ---------- DAY 1: read the raw file, clean it, standardise it ----------
 
+=======
+>>>>>>> origin/master
 os.makedirs('./dataOUT', exist_ok=True)
 
 raw = pd.read_csv('./dataIN/world-data-2023.csv', index_col=0)
 
 # This country name is damaged in the source file, so we find it by its code
+<<<<<<< HEAD
 raw = raw.rename(index={raw.index[raw['Abbreviation'] == 'ST'][0]: 'Sao Tome and Principe'})
+=======
+raw = raw.rename(
+    index={raw.index[raw['Abbreviation'] == 'ST'][0]: 'Sao Tome and Principe'}
+)
+>>>>>>> origin/master
 
 # Name in the source file -> short name
 useful = {
@@ -166,6 +209,7 @@ useful = {
 }
 table = raw[list(useful.keys())].rename(columns=useful)
 
+<<<<<<< HEAD
 # Text to numbers
 for col in table.columns:
     table[col] = text_to_number(table[col])
@@ -177,6 +221,18 @@ table['UrbanPct'] = table['UrbanPop'] / table['Population'] * 100  # % of the po
 table = table.drop(columns=['GDP', 'CO2', 'UrbanPop', 'Population'])
 
 # Drop the countries with 3 or more missing values out of 11
+=======
+for col in table.columns:
+    table[col] = text_to_number(table[col])
+
+table['GDP_pc'] = table['GDP'] / table['Population']
+table['CO2_pc'] = table['CO2'] * 1000 / table[
+    'Population'
+]
+table['UrbanPct'] = table['UrbanPop'] / table['Population'] * 100  # % of the population
+table = table.drop(columns=['GDP', 'CO2', 'UrbanPop', 'Population'])
+
+>>>>>>> origin/master
 missing = table.isna().sum(axis=1)
 print('Countries in the source file:', len(table))
 print('Dropped countries:', list(table.index[missing >= 3]))
@@ -184,10 +240,15 @@ table = table[missing < 3]
 print('Countries kept:', len(table))
 print('Missing values to replace:', table.isna().sum().sum())
 
+<<<<<<< HEAD
 # Keep a copy in the original units, to describe the clusters later
 table.to_csv('./dataOUT/OriginalUnits.csv')
 
 # Take the logarithm of the variables with a long right tail (skewness above 2)
+=======
+table.to_csv('./dataOUT/OriginalUnits.csv')
+
+>>>>>>> origin/master
 skewness = table.skew()
 print('\nSkewness:')
 print(skewness.round(2))
@@ -198,27 +259,40 @@ for col in skewed:
     table = table.rename(columns={col: 'log_' + col})
 after = table[['log_' + col for col in skewed]]
 
+<<<<<<< HEAD
 # Replace the remaining missing values with the column mean
+=======
+>>>>>>> origin/master
 X = replaceNAN(table.values)
 X_df = pd.DataFrame(data=X, index=table.index, columns=table.columns)
 X_df.to_csv('./dataOUT/CleanData.csv')
 
 print('\nVariables used in the analysis:', list(X_df.columns))
 
+<<<<<<< HEAD
 # Standardise, so that variables with different units can be compared
+=======
+>>>>>>> origin/master
 Xstd = standardise(X)
 Xstd_df = pd.DataFrame(data=Xstd, index=table.index, columns=table.columns)
 Xstd_df.to_csv('./dataOUT/Xstd.csv')
 
+<<<<<<< HEAD
 # Check: every mean should be 0 and every standard deviation 1
 print('\nMeans after standardisation:', Xstd.mean(axis=0).round(2))
 print('Standard deviations after standardisation:', Xstd.std(axis=0).round(2))
 
 # Correlation matrix
+=======
+print('\nMeans after standardisation:', Xstd.mean(axis=0).round(2))
+print('Standard deviations after standardisation:', Xstd.std(axis=0).round(2))
+
+>>>>>>> origin/master
 corr = np.corrcoef(X, rowvar=False)
 corr_df = pd.DataFrame(data=corr, index=table.columns, columns=table.columns)
 corr_df.to_csv('./dataOUT/CorrelationMatrix.csv')
 
+<<<<<<< HEAD
 # ---------- DAY 1: graphs ----------
 
 log_histograms(before, after, './dataOUT/LogHistograms.png')
@@ -329,3 +403,9 @@ countries_plot(principalComps_df, percent, './dataOUT/Countries.png')
 
 # Keep this as the last line: it opens all the graphs
 plt.show()
+=======
+log_histograms(before, after, './dataOUT/LogHistograms.png')
+boxplots(Xstd_df, './dataOUT/Boxplots.png')
+correlogram(corr_df, 'Correlation matrix of the variables', './dataOUT/CorrelationMatrix.png')
+plt.show()
+>>>>>>> origin/master
