@@ -1,9 +1,4 @@
 .venv/
-<<<<<<< HEAD
 venv/
 .idea/
 __pycache__/
-=======
-.idea/
-__pycache__/
->>>>>>> origin/master
