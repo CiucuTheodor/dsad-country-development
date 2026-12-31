@@ -6,9 +6,6 @@ import numpy as np
 import pandas as pd
 import scipy.cluster.hierarchy as hclust
 
-
-# ---------- Functions ----------
-
 # Replace each missing value with the mean of its column
 def replaceNAN(X):
     X = X.copy()
@@ -18,7 +15,7 @@ def replaceNAN(X):
     return X
 
 
-# Standardise: every column gets mean 0 and standard deviation 1
+# Standardise
 def standardise(X):
     mean = np.mean(X, axis=0)
     std = np.std(X, axis=0)
@@ -34,7 +31,7 @@ def text_to_number(column):
     return pd.to_numeric(column, errors='coerce')
 
 
-# Correlogram: blue = negative correlation, red = positive correlation
+# Correlogram
 def correlogram(matrix_df, title, file_path):
     plt.figure(figsize=(11, 9))
     plt.imshow(matrix_df.values, cmap='RdBu_r', vmin=-1, vmax=1, aspect='auto')
@@ -51,7 +48,7 @@ def correlogram(matrix_df, title, file_path):
     plt.savefig(file_path, dpi=150)
 
 
-# Scree plot: eigenvalues in descending order, with the Kaiser limit at 1
+# Scree plot
 def scree_plot(eigenValues, components, file_path):
     plt.figure(figsize=(9, 5))
     plt.plot(components, eigenValues, color='steelblue', marker='o')
@@ -66,7 +63,7 @@ def scree_plot(eigenValues, components, file_path):
     plt.savefig(file_path, dpi=150)
 
 
-# Correlation circle: the loadings of each variable on C1 and C2
+# Correlation circle
 def correlation_circle(loadings_df, percent, file_path):
     plt.figure(figsize=(9, 9))
     angle = np.linspace(0, 2 * np.pi, 200)
@@ -89,10 +86,7 @@ def correlation_circle(loadings_df, percent, file_path):
     plt.tight_layout()
     plt.savefig(file_path, dpi=150)
 
-
-# h = the hierarchy, one row for each junction (merge of two clusters)
-# Returns the height of the cut, the junction before the biggest jump
-# in distance, and the number of junctions
+# Cut where the distance between two merges jumps the most
 def threshold(h):
     m = np.shape(h)[0]
     dist_1 = h[1:m, 2]
@@ -116,7 +110,7 @@ def cluster_distribution(h, k):
     return ['K' + str(i + 1) for i in g_.codes]
 
 
-# Dendrogram: the hierarchy drawn as a tree, cut at the height t
+# Dendrogram
 def dendrogram(h, labels, t, file_path):
     plt.figure(figsize=(24, 9))
     hclust.set_link_color_palette(['steelblue', 'darkorange', 'seagreen'])
@@ -128,8 +122,6 @@ def dendrogram(h, labels, t, file_path):
     plt.tight_layout()
     plt.savefig(file_path, dpi=150)
 
-
-# Countries on C1 and C2, one color for each cluster
 def clusters_plot(comps_df, g, percent, file_path):
     plt.figure(figsize=(12, 8))
     colors = ['steelblue', 'darkorange', 'seagreen']
@@ -147,17 +139,14 @@ def clusters_plot(comps_df, g, percent, file_path):
     plt.tight_layout()
     plt.savefig(file_path, dpi=150)
 
-
-# ---------- DAY 1: read the raw file, clean it, standardise it ----------
-
 os.makedirs('./dataOUT', exist_ok=True)
 
 raw = pd.read_csv('./dataIN/world-data-2023.csv', index_col=0)
 
-# This country name is damaged in the source file, so we find it by its code
+#damaged country in the source file
 raw = raw.rename(index={raw.index[raw['Abbreviation'] == 'ST'][0]: 'Sao Tome and Principe'})
 
-# Name in the source file -> short name
+# Short names
 useful = {
     'Birth Rate': 'BirthRate',
     'Infant mortality': 'InfantMort',
@@ -179,9 +168,9 @@ for col in table.columns:
     table[col] = text_to_number(table[col])
 
 # Totals depend on the size of the country, so we divide them by the population
-table['GDP_pc'] = table['GDP'] / table['Population']  # dollars per person
-table['CO2_pc'] = table['CO2'] * 1000 / table['Population']  # tonnes per person (CO2 is in thousands of tonnes)
-table['UrbanPct'] = table['UrbanPop'] / table['Population'] * 100  # % of the population
+table['GDP_pc'] = table['GDP'] / table['Population']
+table['CO2_pc'] = table['CO2'] * 1000 / table['Population']
+table['UrbanPct'] = table['UrbanPop'] / table['Population'] * 100
 table = table.drop(columns=['GDP', 'CO2', 'UrbanPop', 'Population'])
 
 # Drop the countries with 3 or more missing values out of 11
@@ -192,7 +181,6 @@ table = table[missing < 3]
 print('Countries kept:', len(table))
 print('Missing values to replace:', table.isna().sum().sum())
 
-# Keep a copy in the original units, to describe the clusters later
 original = table.copy()
 
 # Take the logarithm of the variables with a long right tail (skewness above 2)
@@ -210,11 +198,10 @@ X_df = pd.DataFrame(data=X, index=table.index, columns=table.columns)
 
 print('\nVariables used in the analysis:', list(X_df.columns))
 
-# Standardise, so that variables with different units can be compared
+# Standardise
 Xstd = standardise(X)
 Xstd_df = pd.DataFrame(data=Xstd, index=table.index, columns=table.columns)
 
-# Check: every mean should be 0 and every standard deviation 1
 print('\nMeans after standardisation:', Xstd.mean(axis=0).round(2))
 print('Standard deviations after standardisation:', Xstd.std(axis=0).round(2))
 
@@ -222,16 +209,13 @@ print('Standard deviations after standardisation:', Xstd.std(axis=0).round(2))
 corr = np.corrcoef(X, rowvar=False)
 corr_df = pd.DataFrame(data=corr, index=table.columns, columns=table.columns)
 
-# ---------- DAY 1: graph ----------
 
 correlogram(corr_df, 'Correlation matrix of the variables', './dataOUT/CorrelationMatrix.png')
 
-# ---------- DAY 2: Principal Component Analysis ----------
+# Principal Component Analysis
 
 observations = X_df.index.values
 variables = X_df.columns.values
-
-# Tests: is the data suitable for PCA?
 
 # Bartlett sphericity. H0: the variables are not correlated.
 # We reject H0 when the p-value is below 0.05
@@ -254,7 +238,6 @@ KMO_df.to_csv('./dataOUT/KMO.csv')
 print(KMO_df.round(3))
 
 # Variance-covariance matrix of Xstd. ddof=0 divides by n, the same as np.std
-# in standardise(), so cov is exactly the correlation matrix
 cov = np.cov(Xstd, rowvar=False, ddof=0)
 
 # Eigenvalues and eigenvectors, in descending order
@@ -280,7 +263,7 @@ variance_df = pd.DataFrame(data={'Eigenvalue': X_eigenValues,
 variance_df.to_csv('./dataOUT/Variance.csv')
 print('\n', variance_df.round(3))
 
-# Kaiser criterion: keep the components with an eigenvalue above 1
+# Kaiser criterion
 no_components = np.sum(X_eigenValues > 1)
 print('Components kept (Kaiser):', no_components)
 
@@ -288,25 +271,27 @@ print('Components kept (Kaiser):', no_components)
 principalComps = Xstd @ X_eigenVectors
 principalComps_df = pd.DataFrame(data=principalComps, index=observations, columns=components)
 
-# Factor loadings: correlations between the variables and the components
+# Factor loadings
 factorLoadings = X_eigenVectors * np.sqrt(X_eigenValues)
 factorLoadings_df = pd.DataFrame(data=factorLoadings, index=variables, columns=components)
 factorLoadings_df.to_csv('./dataOUT/FactorLoadings.csv')
 print('\nFactor loadings:')
 print(factorLoadings_df.iloc[:, :no_components].round(3))
 
-# ---------- DAY 2: graphs ----------
+# Communalities: how much of each variable the kept components explain
+communalities = np.sum(factorLoadings[:, :no_components] ** 2, axis=1)
+communalities_df = pd.DataFrame(data=communalities, index=variables, columns=['Communality'])
+communalities_df.to_csv('./dataOUT/Communalities.csv')
+print('\nCommunalities:')
+print(communalities_df.round(3))
 
 scree_plot(X_eigenValues, components, './dataOUT/ScreePlot.png')
 correlation_circle(factorLoadings_df, percent, './dataOUT/CorrelationCircle.png')
 
-# ---------- DAY 3: Hierarchical Cluster Analysis ----------
-
-# Hierarchy: at each junction Ward merges the two clusters that
-# increase the variance inside the clusters the least
+# Hierarchy
 h = hclust.linkage(Xstd, method='ward', metric='euclidean')
 
-# Maximum stability partition: cut where the distance jumps the most
+# Maximum stability partition
 t, j, m = threshold(h)
 k = m - j
 print('threshold =', round(t, 3), ' junction with the maximum difference =', j, ' no. of junctions =', m)
@@ -323,10 +308,7 @@ means_df.to_csv('./dataOUT/ClusterMeans.csv')
 print('\nCluster means:')
 print(means_df.T.round(2))
 
-# ---------- DAY 3: graphs ----------
-
 dendrogram(h, observations, t, './dataOUT/Dendrogram.png')
 clusters_plot(principalComps_df, g, percent, './dataOUT/Clusters.png')
 
-# Keep this as the last line: it opens all the graphs
 plt.show()
